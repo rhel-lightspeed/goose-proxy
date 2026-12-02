@@ -75,11 +75,26 @@ class TestAutoMigration:
 
         assert "MY_CUSTOM_SETTING: keep_this" in config_file.read_text()
 
-    def test_missing_key_auto_appended(self, tmp_path, config_file, goose_redhat_dir):
+    @pytest.mark.parametrize(
+        "content",
+        [
+            # Different host
+            "GOOSE_PROVIDER: rhel_cla\nOPENAI_HOST: https://example.com\nOPENAI_BASE_PATH: v1/chat/completions\n",
+            # Local host, different port
+            "GOOSE_PROVIDER: rhel_cla\nOPENAI_HOST: http://127.0.0.1:9999\nOPENAI_BASE_PATH: v1/chat/completions\n",
+            # Different provider
+            "GOOSE_PROVIDER: other\nOPENAI_HOST: http://127.0.0.1:7080\nOPENAI_BASE_PATH: v1/chat/completions\n",
+            # Missing base path
+            "GOOSE_PROVIDER: rhel_cla\nOPENAI_HOST: http://127.0.0.1:7080\n",
+        ],
+        ids=["other-host", "other-port", "other-provider", "missing-base-path"],
+    )
+    def test_non_matching_config_untouched(self, tmp_path, config_file, goose_redhat_dir, content):
         home = tmp_path / "home"
         config_file.parent.mkdir(parents=True)
-        config_file.write_text("GOOSE_PROVIDER: rhel_cla\nOPENAI_HOST: http://127.0.0.1:7080\n")
+        config_file.write_text(content)
 
         run_init(home, goose_redhat_dir)
 
-        assert "OPENAI_BASE_PATH: v1/responses" in config_file.read_text()
+        assert config_file.read_text() == content
+

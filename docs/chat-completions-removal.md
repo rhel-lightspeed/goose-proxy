@@ -5,20 +5,15 @@ route. This document records what the route does, who it is for, and how it will
 removed in a future major version so the compatibility layer is not carried
 indefinitely.
 
-## The `/v1/chat/completions` alias
+## The `/v1/chat/completions` route (deprecated)
 
-`/v1/chat/completions` is an alias of `/v1/responses`. Both routes share the same
-code in `src/goose_proxy/v1.py`: the request body is forwarded **unchanged** to
-`{backend.endpoint}/responses`, with the `model` field cleared, and the backend
-reply (JSON or SSE) is returned **unchanged**.
+`/v1/chat/completions` is deprecated. It translates the request from the Chat Completions
+format to the Responses API, submits it like any `/v1/responses` request, and translates
+the reply (JSON or SSE) back. The translation lives in `src/goose_proxy/completions.py`
+and is described in [api-translation.md](api-translation.md).
 
-There is **no translation** between the Chat Completions and Responses API formats.
-The route only accepts the old URL.
-
-Version 1.0.0 behaved differently: it exposed only `/v1/chat/completions` and
-translated every request and reply between the two formats (see
-[api-translation.md](api-translation.md)). Later versions removed that translation
-and moved to a verbatim Responses API passthrough.
+The route is kept only so installations configured for `v1/chat/completions` keep working
+while they migrate to `/v1/responses`. It is removed together with the translation code.
 
 ## Known Limitations
 
@@ -31,15 +26,13 @@ goose chooses the request format from the provider's `base_path`. A path contain
 (`goose/crates/goose-providers/src/openai.rs`, `should_use_responses_api`). A path
 ending in `responses` makes it send a Responses body.
 
-| Client sends | Calls | Result with the alias |
+| Client sends | Calls | Result |
 |---|---|---|
-| Responses body | `/v1/chat/completions` | Works, because the body is already valid for the backend. |
-| Chat Completions body (`messages`) | `/v1/chat/completions` | Reaches the backend untranslated and is rejected by it. |
-| Responses body | `/v1/responses` | Works. This is the supported path. |
+| Chat Completions body (`messages`) | `/v1/chat/completions` | Translated to a Responses body and the reply is translated back, so the backend accepts it. Deprecated. |
+| Responses body | `/v1/responses` | Works, forwarded unchanged. This is the supported path. |
 
-The alias therefore protects only a client that sends Responses bodies to the old
-URL. The test `test_chat_format_body_is_forwarded_unchanged` in `tests/test_v1.py`
-pins this behavior.
+Translation lets LCORE serve Chat Completions clients, but it is a stopgap. The tests
+are in `tests/test_completions.py` (`TestChatCompletionsRoute`).
 
 ## Migration path to `/v1/responses`
 
@@ -94,7 +87,7 @@ Version numbers below are placeholders for the team to replace.
 
 | Stage | Release | Behavior |
 |---|---|---|
-| Deprecated | the release that adds the alias | Route works as an alias. Docs and the route docstring mark it deprecated. |
+| Deprecated | the release that deprecates the route | Docs, the module docstring and a per-request warning mark it deprecated. |
 | Removed | next major release, (v2.0.0 or v1.2.0) | The route is deleted. Requests to it return 404. |
 
 Removal should wait until the warnings show no remaining use, or until the support
@@ -105,8 +98,10 @@ window of the 1.x line ends **(proposal)**.
 
 When removal is prepared:
 
-1. Delete the `chat_completions` route from `src/goose_proxy/v1.py`.
-2. Delete `TestChatCompletions` from `tests/test_v1.py`.
+1. Delete the `chat_completions` route and the `translate_chat_request` /
+   `translate_chat_response` imports from `src/goose_proxy/v1.py`.
+2. Delete `src/goose_proxy/completions.py` and `tests/test_completions.py`, and
+   `TestChatCompletions` from `tests/test_v1.py`.
 3. Remove the route from the endpoints table in `api-translation.md` and from the man
    page in `docs/man/goose-proxy.rst`.
 4. Confirm `goose-init.sh` no longer needs to handle `v1/chat/completions` values.

@@ -14,6 +14,8 @@ from fastapi import Request
 from fastapi.responses import Response
 from fastapi.responses import StreamingResponse
 
+from goose_proxy.completions import translate_chat_request
+from goose_proxy.completions import translate_chat_response
 from goose_proxy.config import get_settings
 from goose_proxy.exceptions import CertificateInitializationError
 
@@ -153,11 +155,16 @@ async def responses(request: Request):
 
 @router.post("/chat/completions")
 async def chat_completions(request: Request):
-    """Alias for /responses to support stale goose configs pointing to the old endpoint.
+    """Compatibility route for stale goose configs pointing to the old endpoint.
+
+    The request is translated to a Responses API request (see ``goose_proxy.completions``)
+    and submitted like any /responses request.
 
     Deprecated: this endpoint will be removed once all clients have migrated to /responses.
     """
-    return await _submit_request(request)
+    translated_request = await translate_chat_request(request)
+    response = await _submit_request(translated_request)
+    return await translate_chat_response(response, request)
 
 
 @router.get("/models")

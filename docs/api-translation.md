@@ -1,5 +1,12 @@
 # API Translation Reference
 
+> **Deprecated.** The Chat Completions <-> Responses translation described here is kept
+> only so clients still configured for `v1/chat/completions` keep working while they
+> migrate to `/v1/responses`. It will be removed together with the
+> `POST /v1/chat/completions` route. See
+> [chat-completions-removal.md](chat-completions-removal.md). The code lives in
+> `src/goose_proxy/completions.py`.
+
 goose-proxy translates between the OpenAI Chat Completions API (consumed by Goose) and the Responses API (exposed by lightspeed-stack). This document details every translation performed by the proxy.
 
 ## Request Translation
@@ -195,9 +202,10 @@ The stream terminates with `data: [DONE]\n\n`.
 
 ## Endpoints
 
-| Proxy Endpoint             | Backend Endpoint | Method |
-|----------------------------|------------------|--------|
-| `/v1/chat/completions`     | `/responses`     | POST   |
-| `/v1/models`               | *(none)*         | GET    |
+| Proxy Endpoint             | Backend Endpoint | Method | Notes |
+|----------------------------|------------------|--------|-------|
+| `/v1/responses`            | `/responses`     | POST   | Primary endpoint. Forwarded unchanged. |
+| `/v1/chat/completions`     | `/responses`     | POST   | **Deprecated.** Translated as described above. |
+| `/v1/models`               | *(none)*         | GET    | |
 
-The `/v1/models` endpoint returns a hardcoded model list (`rhel-lightspeed/goose`) without querying the backend.
+The `/v1/models` endpoint returns a hardcoded model list (`RHEL-command-line-assistant`) without querying the backend.
